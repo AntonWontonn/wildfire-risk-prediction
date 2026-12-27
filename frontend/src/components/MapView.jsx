@@ -9,9 +9,10 @@ import {
   RISK_LEVEL_HEX,
 } from '../constants';
 
-// Pans/zooms the map to a selected risk zone without remounting it.
+// Pans/zooms the map to a selected risk zone.
 function FlyToSelected({ zone }) {
   const map = useMap();
+
   useEffect(() => {
     if (zone) {
       map.flyTo([zone.lat, zone.lng], Math.max(map.getZoom(), 8), {
@@ -19,13 +20,18 @@ function FlyToSelected({ zone }) {
       });
     }
   }, [zone, map]);
+
   return null;
 }
 
-// Scales marker radius with risk percentage so the highest-risk zones stand
-// out on the map at a glance.
+// Scales marker radius with the Fosberg Fire Weather Index.
 function radiusForRisk(riskPct, isSelected) {
+  if (!Number.isFinite(riskPct)) {
+    return isSelected ? 10 : 7;
+  }
+
   const base = 7 + (riskPct / 100) * 8;
+
   return isSelected ? base + 3 : base;
 }
 
@@ -45,7 +51,9 @@ export default function MapView({ riskZones, selectedId, onSelect }) {
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
+
       <FlyToSelected zone={selected} />
+
       {riskZones.map((zone) => (
         <CircleMarker
           key={zone.id}
@@ -54,18 +62,31 @@ export default function MapView({ riskZones, selectedId, onSelect }) {
           pathOptions={{
             color: '#ffffff',
             weight: 2,
-            fillColor: RISK_LEVEL_HEX[zone.riskLevel] || '#e8720d',
+            fillColor: RISK_LEVEL_HEX[zone.riskLevel] || '#808080',
             fillOpacity: 0.85,
           }}
           eventHandlers={{ click: () => onSelect(zone.id) }}
         >
           <Popup>
             <h3>{zone.name}</h3>
-            <div className="popup-risk-pct">{zone.riskPct}% ignition risk</div>
+
+            <div className="popup-risk-pct">
+              FFWI: {zone.riskPct ?? 'N/A'}
+            </div>
+
             <RiskBadge level={zone.riskLevel} />
+
             <p className="summary">
-              {zone.county} &middot; {zone.tempF}&deg;F &middot; {zone.humidityPct}% humidity
-              &middot; {zone.windMph} mph wind
+              {zone.county} &middot;{' '}
+              {zone.tempF == null ? 'N/A' : `${zone.tempF}°F`}
+              {' '}&middot;{' '}
+              {zone.humidityPct == null
+                ? 'N/A humidity'
+                : `${zone.humidityPct}% humidity`}
+              {' '}&middot;{' '}
+              {zone.windMph == null
+                ? 'N/A wind'
+                : `${zone.windMph} mph wind`}
             </p>
           </Popup>
         </CircleMarker>

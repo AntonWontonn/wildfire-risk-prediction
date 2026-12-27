@@ -9,17 +9,20 @@ export default function App() {
   const [riskZones, setRiskZones] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [collapsed, setCollapsed] = useState(false);
-  const [usingFallback, setUsingFallback] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
-    fetchRiskZones().then(({ riskZones, usingFallback }) => {
+
+    fetchRiskZones().then(({ riskZones, error }) => {
       if (cancelled) return;
+
       setRiskZones(riskZones);
-      setUsingFallback(usingFallback);
+      setError(error);
       setLoading(false);
     });
+
     return () => {
       cancelled = true;
     };
@@ -31,13 +34,35 @@ export default function App() {
         <span className="brand-mark">
           <BrandMark />
         </span>
+
         <h1>Wildfire Risk Detector</h1>
-        <span className="subtitle">California &middot; Ignition Risk Forecast</span>
+
+        <span className="subtitle">
+          California &middot; Fire Weather Index
+        </span>
+
         <span className="live-dot">
-          <span className="dot" />
-          {loading ? 'Loading' : usingFallback ? 'Sample Data' : 'Live'}
+          <span
+            className="dot"
+            style={{
+              backgroundColor: loading
+                ? '#9ca3af'
+                : error
+                  ? '#ef4444'
+                  : '#22c55e',
+            }}
+          />
+
+          {loading ? 'Loading' : error ? 'Unavailable' : 'Live'}
         </span>
       </header>
+
+      {error && (
+        <div role="alert" className="error-banner">
+          {error}
+        </div>
+      )}
+
       <div className="app-body">
         <Sidebar
           riskZones={riskZones}
@@ -45,6 +70,7 @@ export default function App() {
           onSelect={setSelectedId}
           collapsed={collapsed}
         />
+
         <div className="map-wrap">
           <button
             className="collapse-toggle"
@@ -53,7 +79,12 @@ export default function App() {
           >
             {collapsed ? '☰' : '✕'}
           </button>
-          <MapView riskZones={riskZones} selectedId={selectedId} onSelect={setSelectedId} />
+
+          <MapView
+            riskZones={riskZones}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+          />
         </div>
       </div>
     </div>

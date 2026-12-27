@@ -1,22 +1,30 @@
-import { MOCK_RISK_ZONES } from './mockRiskZones';
-
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 
 /**
- * Fetches wildfire ignition-risk zones from the Java backend. If the backend
- * isn't running yet, falls back to local mock data so the UI still renders -
- * useful while you're wiring up a real data source later.
+ * Fetches weather-based fire danger zones from the Java backend.
  */
 export async function fetchRiskZones() {
   try {
     const res = await fetch(`${API_BASE}/api/risk-zones`, {
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(15000),
     });
-    if (!res.ok) throw new Error(`API responded with ${res.status}`);
+
+    if (!res.ok) {
+      throw new Error(`API responded with ${res.status}`);
+    }
+
     const data = await res.json();
-    return { riskZones: data, usingFallback: false };
+
+    return {
+      riskZones: data,
+      error: null,
+    };
   } catch (err) {
-    console.warn('Falling back to mock risk zone data:', err.message);
-    return { riskZones: MOCK_RISK_ZONES, usingFallback: true };
+    console.warn('Unable to retrieve risk zone data:', err.message);
+
+    return {
+      riskZones: [],
+      error: 'Fire danger data temporarily unavailable.',
+    };
   }
 }

@@ -1,7 +1,10 @@
+
 package com.wildfire.tracker.service;
 
 import com.wildfire.tracker.model.RiskZone;
 import com.wildfire.tracker.model.WeatherData;
+import com.wildfire.tracker.prediction.WildfireRiskModel;
+import com.wildfire.tracker.prediction.FosbergModel;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -9,148 +12,134 @@ import java.util.List;
 
 public class RiskZoneService {
 
-    private final WeatherService weatherService;
+        private final WeatherService weatherService;
+        private final WildfireRiskModel riskModel = new FosbergModel();
 
-    public RiskZoneService() {
-        this.weatherService = new WeatherService();
-    }
+        public RiskZoneService() {
+                this(new WeatherService());
+        }
 
-    public List<RiskZone> getAllRiskZones() {
+        public RiskZoneService(WeatherService weatherService) {
+                this.weatherService = weatherService;
+        }
 
-        List<RiskZone> zones = new ArrayList<>();
+        public List<RiskZone> getAllRiskZones() {
 
-        zones.add(buildLiveZone(
-                "ca-001",
-                "Angeles Foothills",
-                "Los Angeles County",
-                34.2367,
-                -118.4319,
-                88,
-                41
-        ));
+                List<RiskZone> zones = new ArrayList<>();
 
-        zones.add(buildLiveZone(
-                "ca-002",
-                "Feather River Canyon",
-                "Butte County",
-                39.7285,
-                -121.6169,
-                46,
-                18
-        ));
+                zones.add(buildLiveZone(
+                                "ca-001",
+                                "Angeles Foothills",
+                                "Los Angeles County",
+                                34.2367,
+                                -118.4319));
 
-        zones.add(buildLiveZone(
-                "ca-003",
-                "Cleveland National Forest",
-                "San Diego County",
-                33.0587,
-                -116.7739,
-                71,
-                29
-        ));
+                zones.add(buildLiveZone(
+                                "ca-002",
+                                "Feather River Canyon",
+                                "Butte County",
+                                39.7285,
+                                -121.6169));
 
-        zones.add(buildLiveZone(
-                "ca-004",
-                "Sequoia Foothills",
-                "Tulare County",
-                36.4864,
-                -118.5658,
-                22,
-                10
-        ));
+                zones.add(buildLiveZone(
+                                "ca-003",
+                                "Cleveland National Forest",
+                                "San Diego County",
+                                33.0587,
+                                -116.7739));
 
-        zones.add(buildLiveZone(
-                "ca-005",
-                "Sonoma Wine Country",
-                "Sonoma County",
-                38.5780,
-                -122.9888,
-                67,
-                25
-        ));
+                zones.add(buildLiveZone(
+                                "ca-004",
+                                "Sequoia Foothills",
+                                "Tulare County",
+                                36.4864,
+                                -118.5658));
 
-        zones.add(buildLiveZone(
-                "ca-006",
-                "Shasta Canyon",
-                "Shasta County",
-                40.7909,
-                -122.3928,
-                39,
-                15
-        ));
+                zones.add(buildLiveZone(
+                                "ca-005",
+                                "Sonoma Wine Country",
+                                "Sonoma County",
+                                38.5780,
+                                -122.9888));
 
-        zones.add(buildLiveZone(
-                "ca-007",
-                "Santa Ana Foothills",
-                "Riverside County",
-                33.7175,
-                -117.0242,
-                93,
-                45
-        ));
+                zones.add(buildLiveZone(
+                                "ca-006",
+                                "Shasta Canyon",
+                                "Shasta County",
+                                40.7909,
+                                -122.3928));
 
-        return Collections.unmodifiableList(zones);
-    }
+                zones.add(buildLiveZone(
+                                "ca-007",
+                                "Santa Ana Foothills",
+                                "Riverside County",
+                                33.7175,
+                                -117.0242));
 
-    private RiskZone buildLiveZone(
-                    String id,
-                    String name,
-                    String county,
-                    double lat,
-                    double lng,
-                    int temporaryRiskPct,
-                    int temporaryDrySpellDays) {
+                return Collections.unmodifiableList(zones);
+        }
 
-            try {
-                    WeatherData weather = weatherService.getCurrentWeather(lat, lng);
+        private RiskZone buildLiveZone(
+                        String id,
+                        String name,
+                        String county,
+                        double lat,
+                        double lng) {
 
-                    return new RiskZone(
-                                    id,
-                                    name,
-                                    county,
-                                    lat,
-                                    lng,
-                                    temporaryRiskPct,
-                                    riskLevelFor(temporaryRiskPct),
-                                    (int) Math.round(weather.getTemperatureF()),
-                                    weather.getHumidityPct(),
-                                    (int) Math.round(weather.getWindMph()),
-                                    temporaryDrySpellDays,
-                                    weather.getObservationTime(),
-                                    "Live weather observation from Open-Meteo.");
+                try {
+                        WeatherData weather = weatherService.getCurrentWeather(lat, lng);
 
-            } catch (Exception e) {
+                        double calculatedRisk = riskModel.calculateRisk(weather);
 
-                    System.err.println(
-                                    "Unable to retrieve weather for "
-                                                    + name
-                                                    + ": "
-                                                    + e.getMessage());
+                        int riskScore = (int) Math.round(calculatedRisk);
 
-                    return new RiskZone(
-                                    id,
-                                    name,
-                                    county,
-                                    lat,
-                                    lng,
-                                    temporaryRiskPct,
-                                    riskLevelFor(temporaryRiskPct),
-                                    0,
-                                    0,
-                                    0,
-                                    temporaryDrySpellDays,
-                                    "",
-                                    "Weather data temporarily unavailable.");
-            }
-    }
+                        return new RiskZone(
+                                        id,
+                                        name,
+                                        county,
+                                        lat,
+                                        lng,
+                                        riskScore,
+                                        riskLevelFor(riskScore),
+                                        (int) Math.round(weather.getTemperatureF()),
+                                        weather.getHumidityPct(),
+                                        (int) Math.round(weather.getWindMph()),
+                                        null, // drySpellDays
+                                        weather.getObservationTime(),
+                                        "Fosberg Fire Weather Index calculated using Open-Meteo weather data.");
 
-    private String riskLevelFor(int riskPct) {
-            if (riskPct >= 75)
-                    return "Extreme";
-            if (riskPct >= 50)
-                    return "High";
-            if (riskPct >= 25)
-                    return "Moderate";
-            return "Low";
-    }
+                } catch (Exception e) {
+
+                        System.err.println(
+                                        "Unable to calculate fire danger for "
+                                                        + name
+                                                        + ": "
+                                                        + e.getMessage());
+
+                        return new RiskZone(
+                                        id,
+                                        name,
+                                        county,
+                                        lat,
+                                        lng,
+                                        null,
+                                        "Unavailable",
+                                        null,
+                                        null,
+                                        null,
+                                        null, // drySpellDays
+                                        "",
+                                        "Weather data temporarily unavailable.");
+                }
+        }
+
+        private String riskLevelFor(int riskPct) {
+                if (riskPct >= 75)
+                        return "Extreme";
+                if (riskPct >= 50)
+                        return "High";
+                if (riskPct >= 25)
+                        return "Moderate";
+                return "Low";
+        }
 }
